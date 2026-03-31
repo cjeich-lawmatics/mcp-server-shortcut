@@ -651,11 +651,35 @@ export class BaseTools {
 			| Milestone,
 		entityType = "entity",
 		full = false,
+		options?: {
+			includeRelatedEntities?: boolean;
+			maxComments?: number;
+			commentOrder?: "oldest" | "newest";
+		},
 	) {
+		const includeRelated = options?.includeRelatedEntities ?? true;
 		const finalEntity = full ? entity : this.getSimplifiedEntity(entity, "simple");
+		const renamed = this.renameEntityProps(finalEntity as unknown as Record<string, unknown>);
+
+		// Apply comment filtering if this entity has comments
+		if (renamed.comments && Array.isArray(renamed.comments)) {
+			let comments = renamed.comments as Array<Record<string, unknown>>;
+			if (options?.commentOrder === "newest") {
+				comments = [...comments].reverse();
+			}
+			if (options?.maxComments !== undefined) {
+				comments = comments.slice(0, options.maxComments);
+			}
+			renamed.comments = comments;
+		}
+
+		if (!includeRelated) {
+			return { [entityType]: renamed };
+		}
+
 		const relatedEntities = await this.getRelatedEntities(entity, full ? "full" : "simple");
 		return {
-			[entityType]: this.renameEntityProps(finalEntity as unknown as Record<string, unknown>),
+			[entityType]: renamed,
 			relatedEntities,
 		};
 	}

@@ -154,12 +154,13 @@ describe("StoryTools", () => {
 
 			StoryTools.create(mockClient, mockServer);
 
-			expect(mockToolRead).toHaveBeenCalledTimes(5);
+			expect(mockToolRead).toHaveBeenCalledTimes(6);
 			expect(mockToolRead.mock.calls?.[0]?.[0]).toBe("stories-get-by-id");
-			expect(mockToolRead.mock.calls?.[1]?.[0]).toBe("stories-get-history");
-			expect(mockToolRead.mock.calls?.[2]?.[0]).toBe("stories-search");
-			expect(mockToolRead.mock.calls?.[3]?.[0]).toBe("stories-get-branch-name");
-			expect(mockToolRead.mock.calls?.[4]?.[0]).toBe("stories-get-by-external-link");
+			expect(mockToolRead.mock.calls?.[1]?.[0]).toBe("stories-get-comments");
+			expect(mockToolRead.mock.calls?.[2]?.[0]).toBe("stories-get-history");
+			expect(mockToolRead.mock.calls?.[3]?.[0]).toBe("stories-search");
+			expect(mockToolRead.mock.calls?.[4]?.[0]).toBe("stories-get-branch-name");
+			expect(mockToolRead.mock.calls?.[5]?.[0]).toBe("stories-get-by-external-link");
 
 			expect(mockToolWrite).toHaveBeenCalledTimes(15);
 			expect(mockToolWrite.mock.calls?.[0]?.[0]).toBe("stories-create");

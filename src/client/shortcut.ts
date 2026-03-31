@@ -248,6 +248,11 @@ export class ShortcutClientWrapper {
 		return story;
 	}
 
+	async listStoryComments(storyPublicId: number): Promise<StoryComment[]> {
+		const response = await this.client.listStoryComment(storyPublicId);
+		return response?.data ?? [];
+	}
+
 	async getStoryHistory(storyPublicId: number): Promise<History[]> {
 		const response = await this.client.storyHistory(storyPublicId);
 		return response?.data ?? [];

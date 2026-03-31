@@ -16,8 +16,60 @@ export class StoryTools extends BaseTools {
 			{
 				storyPublicId: z.number().positive().describe("The story ID"),
 				full: z.boolean().optional().default(false).describe("Return all fields (default: slim)"),
+				includeRelatedEntities: z
+					.boolean()
+					.optional()
+					.default(true)
+					.describe(
+						"Include related entities (users, workflows, teams). Set to false to reduce response size when you only need the story data.",
+					),
+				maxComments: z
+					.number()
+					.positive()
+					.optional()
+					.describe("Maximum number of comments to return. Returns all comments if omitted."),
+				commentOrder: z
+					.enum(["oldest", "newest"])
+					.optional()
+					.default("oldest")
+					.describe(
+						"Sort order for comments. 'oldest' (default) returns oldest first, 'newest' returns most recent first.",
+					),
 			},
-			async ({ storyPublicId, full }) => await tools.getStory(storyPublicId, full),
+			async ({ storyPublicId, full, includeRelatedEntities, maxComments, commentOrder }) =>
+				await tools.getStory(storyPublicId, full, {
+					includeRelatedEntities,
+					maxComments,
+					commentOrder,
+				}),
+		);
+
+		server.addToolWithReadAccess(
+			"stories-get-comments",
+			"Get comments for a Shortcut story. Much lighter than stories-get-by-id when you only need comments (e.g., checking for updates on a story you already fetched).",
+			{
+				storyPublicId: z.number().positive().describe("The story ID"),
+				limit: z
+					.number()
+					.positive()
+					.optional()
+					.describe("Maximum number of comments to return. Returns all comments if omitted."),
+				order: z
+					.enum(["oldest", "newest"])
+					.optional()
+					.default("oldest")
+					.describe(
+						"Sort order for comments. 'oldest' (default) returns oldest first, 'newest' returns most recent first.",
+					),
+				since: z
+					.string()
+					.optional()
+					.describe(
+						"ISO 8601 timestamp. Only return comments created after this time. Useful for fetching new comments since your last check.",
+					),
+			},
+			async ({ storyPublicId, limit, order, since }) =>
+				await tools.getStoryComments(storyPublicId, { limit, order, since }),
 		);
 
 		server.addToolWithReadAccess(
@@ -507,7 +559,15 @@ export class StoryTools extends BaseTools {
 		);
 	}
 
-	async getStory(storyPublicId: number, full = false) {
+	async getStory(
+		storyPublicId: number,
+		full = false,
+		options?: {
+			includeRelatedEntities?: boolean;
+			maxComments?: number;
+			commentOrder?: "oldest" | "newest";
+		},
+	) {
 		const story = await this.client.getStory(storyPublicId);
 
 		if (!story)
@@ -515,7 +575,48 @@ export class StoryTools extends BaseTools {
 
 		return this.toResult(
 			`Story: sc-${storyPublicId}`,
-			await this.entityWithRelatedEntities(story, "story", full),
+			await this.entityWithRelatedEntities(story, "story", full, options),
+		);
+	}
+
+	async getStoryComments(
+		storyPublicId: number,
+		options?: {
+			limit?: number;
+			order?: "oldest" | "newest";
+			since?: string;
+		},
+	) {
+		const allComments = await this.client.listStoryComments(storyPublicId);
+
+		let comments = allComments.filter((c) => !c.deleted);
+
+		if (options?.since) {
+			const sinceDate = new Date(options.since);
+			comments = comments.filter((c) => new Date(c.created_at) > sinceDate);
+		}
+
+		if (options?.order === "newest") {
+			comments.reverse();
+		}
+
+		if (options?.limit) {
+			comments = comments.slice(0, options.limit);
+		}
+
+		// Resolve author names
+		const authorIds = [...new Set(comments.map((c) => c.author_id).filter(Boolean))] as string[];
+		const userMap = await this.client.getUserMap(authorIds);
+		const simplified = comments.map((c) => ({
+			id: c.id,
+			author: userMap.get(c.author_id ?? "")?.profile?.name ?? c.author_id ?? "unknown",
+			created_at: c.created_at,
+			text: c.text ?? "",
+		}));
+
+		return this.toResult(
+			`Comments for sc-${storyPublicId} (${simplified.length} of ${allComments.filter((c) => !c.deleted).length} total):`,
+			{ comments: simplified },
 		);
 	}
 
